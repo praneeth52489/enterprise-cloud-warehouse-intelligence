@@ -1,0 +1,14 @@
+Evaluating queue_latency_ms
+Evaluating sla_breach_count
+Evaluating compute_cost_usd
+             KPI                  model  selected  validation_MAE          MAE         RMSE        R2
+queue_latency_ms            random_forest_reference      True    70633.331315 8.965977e+04 4.139890e+05  0.997357
+queue_latency_ms    revised_extra_trees     False    83517.613548 1.143923e+05 5.368225e+05  0.995555
+queue_latency_ms training_mean_baseline     False             NaN 4.932987e+06 8.056536e+06 -0.001135
+sla_breach_count            random_forest_reference      True        0.689931 5.910880e-01 4.283649e+00  0.880289
+sla_breach_count    revised_extra_trees     False        0.709954 5.939815e-01 4.248447e+00  0.882248
+sla_breach_count training_mean_baseline     False             NaN 6.566782e+00 1.238089e+01 -0.000025
+compute_cost_usd            random_forest_reference      True        0.129127 3.865680e-01 2.867175e+00  0.960300
+compute_cost_usd    revised_extra_trees     False        0.221909 4.459190e-01 2.884774e+00  0.959811
+compute_cost_usd training_mean_baseline     False             NaN 1.195157e+01 1.439047e+01 -0.000076
+Saved results: /mnt/data/Week11_Submission/validation/results

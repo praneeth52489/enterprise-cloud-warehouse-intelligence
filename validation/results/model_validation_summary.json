@@ -1,0 +1,65 @@
+{
+  "rows": 43200,
+  "original_leaky_feature_equal_target_fraction": 1.0,
+  "split": {
+    "train": 25920,
+    "validation": 8640,
+    "final_test": 8640,
+    "validation_start": "2026-11-24 00:00:00+00:00",
+    "test_start": "2026-12-12 00:00:00+00:00"
+  },
+  "selection": {
+    "queue_latency_ms": {
+      "selected_by_validation_MAE": "random_forest_reference",
+      "validation": {
+        "random_forest_reference": {
+          "MAE": 69878.60865536606,
+          "RMSE": 277350.7850800552,
+          "R2": 0.9980262132990193
+        },
+        "revised_extra_trees": {
+          "MAE": 83268.8123636107,
+          "RMSE": 378621.11622107,
+          "R2": 0.9963216666701831
+        }
+      }
+    },
+    "sla_breach_count": {
+      "selected_by_validation_MAE": "random_forest_reference",
+      "validation": {
+        "random_forest_reference": {
+          "MAE": 0.6899305555555556,
+          "RMSE": 3.877567846912212,
+          "R2": 0.9123189806172968
+        },
+        "revised_extra_trees": {
+          "MAE": 0.7099537037037037,
+          "RMSE": 3.869874148590097,
+          "R2": 0.9126665810159057
+        }
+      }
+    },
+    "compute_cost_usd": {
+      "selected_by_validation_MAE": "random_forest_reference",
+      "validation": {
+        "random_forest_reference": {
+          "MAE": 0.1306344419595143,
+          "RMSE": 0.6783938802328192,
+          "R2": 0.9977313504055144
+        },
+        "revised_extra_trees": {
+          "MAE": 0.22234473956460765,
+          "RMSE": 0.9375045657833624,
+          "R2": 0.9956673823776759
+        }
+      }
+    }
+  },
+  "notes": [
+    "Time-based 60/20/20 split across all warehouses; final test used only after validation selection.",
+    "Lagged rolling feature uses completed prior windows; assumes prior outcomes are available at prediction time.",
+    "Other point-in-time fields and action settings require operational availability confirmation.",
+    "Synthetic simulator data do not establish deployment validity or causal what-if effects.",
+    "The revised ExtraTrees candidate is a model experiment; selection uses validation MAE only."
+  ]
+}

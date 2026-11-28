@@ -1,0 +1,28 @@
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+
+# macOS and notebook files
+.DS_Store
+.ipynb_checkpoints/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Local archives, backups, and migration tools
+archive/
+project_cleanup_kit/
+*.zip
+*.tar.gz
+
+# Local editor configuration
+.vscode/
+
+# Historical training artifacts
+results/historical/

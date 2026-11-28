@@ -1,0 +1,16 @@
+KPI,warehouse_id,windows,MAE,max_absolute_error
+compute_cost_usd,wh-adhoc-reporting-02,1728,0.20972392718977684,14.0
+compute_cost_usd,wh-ds-ml-05,1728,1.062503614622708,42.0
+compute_cost_usd,wh-etl-batch-03,1728,0.05472185245207636,8.61904761904762
+compute_cost_usd,wh-finance-bi-04,1728,0.21198680768975497,14.0
+compute_cost_usd,wh-prod-analytics-01,1728,0.39071421068624795,28.0
+queue_latency_ms,wh-adhoc-reporting-02,1728,1690.1079046949942,112767.76288408037
+queue_latency_ms,wh-ds-ml-05,1728,658.8945577827382,68648.12513817253
+queue_latency_ms,wh-etl-batch-03,1728,440174.7931757378,9942109.98404913
+queue_latency_ms,wh-finance-bi-04,1728,0.0025660895493445457,1.5939871647070074
+queue_latency_ms,wh-prod-analytics-01,1728,53.93493304735789,14673.2290127929
+sla_breach_count,wh-adhoc-reporting-02,1728,1.5040509259259258,196.0
+sla_breach_count,wh-ds-ml-05,1728,0.11053240740740741,20.0
+sla_breach_count,wh-etl-batch-03,1728,0.7546296296296297,20.0
+sla_breach_count,wh-finance-bi-04,1728,0.026041666666666668,4.0
+sla_breach_count,wh-prod-analytics-01,1728,0.5601851851851852,144.0

@@ -1,0 +1,6 @@
+warehouse_id,warehouse_name,default_size,min_cluster_count,max_cluster_count,auto_suspend_seconds
+wh-prod-analytics-01,Primary BI / Reporting — Multi-cluster,L,1,4,300
+wh-adhoc-reporting-02,Ad-hoc Analytics — High variance,M,1,4,300
+wh-etl-batch-03,Scheduled Data Pipelines — Heavy loads,L,1,4,60
+wh-finance-bi-04,Dedicated Executive Dashboards — Strict SLA,L,1,3,300
+wh-ds-ml-05,Data Science & Feature Store — Memory intensive,XL,1,4,300

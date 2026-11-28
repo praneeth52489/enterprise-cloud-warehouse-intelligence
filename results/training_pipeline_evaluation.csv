@@ -1,0 +1,4 @@
+model,target,train_rows,holdout_rows,holdout_start_utc,MAE,RMSE,R2,target_transform
+queue_latency_ms,target_window_p95_queue_ms,34560,8640,2026-12-11 23:48:00+00:00,85740.03428682908,395096.9881438661,0.997592293208671,log1p
+sla_breach_count,target_window_sla_breach_count,34560,8640,2026-12-11 23:48:00+00:00,0.5871527777777777,4.305855724303651,0.8790444336400312,none
+compute_cost_usd,target_window_compute_cost_usd,34560,8640,2026-12-11 23:48:00+00:00,0.38937698251131686,2.8638874224763087,0.9603909144472588,none

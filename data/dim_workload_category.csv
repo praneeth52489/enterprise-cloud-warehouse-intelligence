@@ -1,0 +1,4 @@
+workload_category_id,category_name,sla_queue_threshold_ms,default_priority_tier,is_deferrable_default,description
+INTERACTIVE_BI,Interactive BI,2000,1,False,Short interactive BI queries
+ADHOC_ANALYTICS,Ad-hoc Analytics,10000,2,False,High-variance analytical queries
+BATCH_ETL,Batch ETL,300000,3,True,Scheduled batch pipeline workloads

@@ -1,0 +1,24 @@
+{
+  "rows": 43200,
+  "warehouses": 5,
+  "window_start_min_utc": "2026-10-01 00:00:00+00:00",
+  "window_start_max_utc": "2026-12-29 23:45:00+00:00",
+  "holdout_cutoff_utc": "2026-12-11 23:48:00+00:00",
+  "train_rows": 34560,
+  "holdout_rows": 8640,
+  "original_feature_target_exact_match_rate": 1.0,
+  "corrected_feature_target_exact_match_rate": 0.7836805555555556,
+  "corrected_feature_definition": "mean of previous up to four completed 15-minute window P95 outcomes, shifted one window; proxy, not query-level rolling P95",
+  "limitations": [
+    "All data is synthetic.",
+    "Query-level file is sampled; use the complete window table for window-level targets and costs.",
+    "Lagged queue feature is a window-outcome proxy, not a true rolling percentile from all historical query records.",
+    "Random Forest permutation importance is global predictive importance, not causation.",
+    "What-if action predictions are model-based scenarios and are not validated counterfactual savings."
+  ],
+  "python_pandas_sklearn": {
+    "python": "3.12.16",
+    "pandas": "3.1.1",
+    "scikit_learn": "1.9.1"
+  }
+}

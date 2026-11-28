@@ -1,0 +1,7 @@
+department_id,department_name,cost_center_code,monthly_credit_budget
+dept-finance,Finance,CC-FIN,10000.0
+dept-marketing,Marketing,CC-MKT,10000.0
+dept-engineering,Engineering,CC-ENG,10000.0
+dept-product,Product,CC-PRD,10000.0
+dept-sales,Sales,CC-SAL,10000.0
+dept-data-science,Data Science,CC-DS,10000.0

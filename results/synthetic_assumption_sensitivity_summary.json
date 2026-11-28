@@ -1,0 +1,50 @@
+[
+  {
+    "scenario": "Baseline",
+    "horizon_days": 3,
+    "arrival_rate_multiplier": 1.0,
+    "execution_time_multiplier": 1.0,
+    "batch_rate_multiplier": 1.0,
+    "query_count": 70404,
+    "workload_interactive_share": 0.5978211465257656,
+    "workload_adhoc_share": 0.301573774217374,
+    "workload_batch_share": 0.10060507925686041,
+    "mean_p95_queue_ms": 0.0,
+    "p95_of_window_p95_queue_ms": 0.0,
+    "sla_breach_count": 0,
+    "compute_cost_usd": 9376.88622833179,
+    "total_modeled_cost_usd": 9376.88622833179
+  },
+  {
+    "scenario": "Batch mix +50%",
+    "horizon_days": 3,
+    "arrival_rate_multiplier": 1.0,
+    "execution_time_multiplier": 1.0,
+    "batch_rate_multiplier": 1.5,
+    "query_count": 70071,
+    "workload_interactive_share": 0.5708638381070629,
+    "workload_adhoc_share": 0.286866178590287,
+    "workload_batch_share": 0.14226998330265017,
+    "mean_p95_queue_ms": 0.0,
+    "p95_of_window_p95_queue_ms": 0.0,
+    "sla_breach_count": 0,
+    "compute_cost_usd": 9703.45757277777,
+    "total_modeled_cost_usd": 9703.45757277777
+  },
+  {
+    "scenario": "Execution time +20%",
+    "horizon_days": 3,
+    "arrival_rate_multiplier": 1.0,
+    "execution_time_multiplier": 1.2,
+    "batch_rate_multiplier": 1.0,
+    "query_count": 70404,
+    "workload_interactive_share": 0.5978211465257656,
+    "workload_adhoc_share": 0.301573774217374,
+    "workload_batch_share": 0.10060507925686041,
+    "mean_p95_queue_ms": 0.0,
+    "p95_of_window_p95_queue_ms": 0.0,
+    "sla_breach_count": 0,
+    "compute_cost_usd": 9730.022113993178,
+    "total_modeled_cost_usd": 9730.022113993178
+  }
+]
