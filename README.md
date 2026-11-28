@@ -1,41 +1,129 @@
 # Enterprise Cloud Warehouse Intelligence
 
+**A synthetic-data decision-support prototype for cloud data warehouse cost and performance optimization.**
+
+[![Live App](https://img.shields.io/badge/Live%20App-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://enterprise-cloud-warehouse-intelligence-2b5azagw2n6tccouqy6uk.streamlit.app/)
+[![Source Code](https://img.shields.io/badge/Source-GitHub-181717?logo=github&logoColor=white)](https://github.com/praneeth52489/enterprise-cloud-warehouse-intelligence)
+
+> **Important scope note:** This project uses synthetic data and modeled cost assumptions. It is an academic decision-support prototype, not a production monitoring service, automated warehouse controller, or evidence of realized cloud-cost savings. Model results describe performance on the supplied synthetic dataset and should not be interpreted as demonstrated performance on a live enterprise platform.
+
+## Live application
+
+Explore the deployed application:
+
+**[Open Enterprise Cloud Warehouse Intelligence](https://enterprise-cloud-warehouse-intelligence-2b5azagw2n6tccouqy6uk.streamlit.app/)**
+
+The source code and project artifacts are available in this repository:
+
+**[GitHub repository](https://github.com/praneeth52489/enterprise-cloud-warehouse-intelligence)**
+
 ## Project overview
 
-This project is a synthetic-data research prototype for examining cloud data-warehouse workload demand, queue latency, SLA exposure, and modeled compute cost. It combines a Streamlit decision-support dashboard, model-training and validation scripts, audit notebooks, and supporting validation evidence.
+Cloud data warehouse teams must balance query responsiveness, service-level objectives (SLAs), workload demand, and compute expenditure. This project explores how historical workload and warehouse decision-window data can support decisions about queue-demand risk, warehouse capacity, and workload scheduling.
 
-The research question is:
+### Research question
 
-> How can historical cloud data warehouse workload, query latency, resource utilization, and cost data be used to predict upcoming queue demand and inform virtual warehouse scaling and workload-scheduling decisions while reducing modeled compute costs and maintaining acceptable query latency and SLA performance?
+How can historical cloud data warehouse workload, query latency, resource utilization, and cost data be used to predict upcoming queue demand and inform virtual warehouse scaling and workload scheduling decisions that seek to reduce compute costs while maintaining acceptable query latency and SLA performance?
 
-All data are synthetic. The application is advisory: it does not control warehouse capacity, verify cloud-provider invoices, establish causal intervention effects, demonstrate production performance, or prove realized savings.
+The prototype brings together dimensional data, warehouse decision-window outcomes, predictive models, validation evidence, and an interactive Streamlit interface. Its purpose is to demonstrate an analytical workflow and make assumptions visible—not to automatically change cloud warehouse settings.
 
-## Run the application
+## Application features
 
-From the project root, activate the existing virtual environment and start Streamlit:
+The Streamlit application contains five pages:
 
-```bash
-source .venv/bin/activate
-python -m streamlit run app/streamlit_app.py
-```
+1. **Executive Overview** — summarizes query volume, decision-window coverage, queue latency, SLA-breach counts, and modeled operating cost for the selected warehouse scope and date range.
+2. **Warehouse & Workload Intelligence** — explores warehouse-level performance, workload and department query patterns, query wait and execution distributions, and selected 15-minute operating windows.
+3. **Decision Intelligence** — uses saved predictions from the chronological final-test period and transparent screening rules to surface historical windows for investigation. It is not a live forecast or an automatic optimizer.
+4. **Model Intelligence & Validation** — presents candidate-model comparisons, final-test error metrics, predictor-importance results, and warehouse-level error summaries.
+5. **Data Quality & Assumptions** — documents structural checks, feature-engineering decisions, dataset coverage, assumptions, and known limitations.
 
-Open the local URL printed by Streamlit. If port 8501 is already in use, Streamlit may select another available port.
+The global warehouse and simulation-date filters are shared across the application. The warehouse-specific views allow an individual warehouse to be examined, while the all-warehouse scope supports enterprise-wide summaries.
 
-**Launching the dashboard does not require running either model pipeline.** Do not rerun the model scripts just to open the application; they intentionally generate or overwrite model outputs.
+## Dataset
 
-## Project structure
+The published application uses a synthetic, 90-day dataset covering **October 1 through December 29, 2026 (UTC)**.
+
+| Data component | Records | Description |
+|---|---:|---|
+| Query execution fact | 300,000 | Reduced sample of synthetic query execution records |
+| Warehouse decision-window fact | 43,200 | 15-minute operating windows across five warehouses |
+| Corrected model-feature table | 43,200 | Point-in-time and operational predictors used by the model workflow |
+| Warehouse dimension | 5 | Warehouse identifiers and descriptive attributes |
+| User/department dimension | — | Department lookup data |
+| Workload-category dimension | — | Workload-category lookup data |
+
+The 43,200 decision-window rows represent 90 days × 96 fifteen-minute windows per day × 5 warehouses. The query execution file is a reduced sample; it is not the complete original query-event population. The sample contains query records in 35,746 decision windows. The remaining 7,454 windows are retained in the decision-window fact and may still contain modeled window-level cost and outcome values.
+
+### Cost and SLA assumptions
+
+The synthetic simulation uses the following modeled assumptions:
+
+- Credit unit price: **$3.50 per credit**.
+- Modeled SLA-breach penalty: **$25 per breach event**.
+- Query-level SLA thresholds: Interactive BI **2,000 ms**, Ad-hoc Analytics **10,000 ms**, and Batch ETL **300,000 ms**.
+
+These are simulation assumptions, not verified cloud-provider prices, contractual SLAs, or invoice-level charges.
+
+### Important data-grain note
+
+The query-level `credits_consumed` field in the reduced query sample is a **modeled allocation proxy** distributed among sampled queries in proportion to execution duration. It is not independently measured per-query billing. The complete warehouse decision-window fact is the authoritative source for window-level compute cost and total operating-cost analysis. Window outcomes were retained from the original simulation and were not recomputed from the reduced query sample.
+
+## Modeling and validation
+
+The project models three decision-support targets at the warehouse decision-window level:
+
+- **P95 queue latency** — modeled queue-wait outcome for a 15-minute warehouse window.
+- **SLA-breach count** — modeled number of breach events within a window.
+- **Compute cost** — modeled compute expenditure for a window.
+
+The validation workflow uses chronological training, validation, and final-test periods (60% / 20% / 20%). Candidate models are compared using validation mean absolute error (MAE); the selected model is then evaluated on the final-test period. The final-test period is not used for candidate selection.
+
+### Selected-model final-test results
+
+The current application reports the following final-test metrics for the selected model configuration:
+
+| Target | MAE | RMSE | R² |
+|---|---:|---:|---:|
+| P95 queue latency | 1.48 min | 6.72 min | 0.9975 |
+| SLA-breach count | 0.591 events/window | 4.284 events/window | 0.8803 |
+| Compute cost | $0.386/window | $2.866/window | 0.9603 |
+
+These values are results on held-out synthetic test windows. They are not guarantees of future accuracy, and they do not establish performance on real warehouse workloads.
+
+### Feature-engineering note
+
+The original `pit_rolling_p95_queue_ms_t0` field was found to be target-identical in the initial feature table. The modeling/validation workflow rebuilds the feature using outcomes from the prior four completed decision windows. This corrected predictor is a **four-window historical mean proxy**; it is not a true query-event-level rolling P95 computed from all query events.
+
+## Known limitations and interpretation guidance
+
+- **Synthetic data only.** No live warehouse telemetry or production customer data is used.
+- **ETL queue magnitudes need plausibility review.** The synthetic Batch ETL warehouse has unusually large modeled queue-latency values. These influence enterprise-wide summaries and must not be treated as realistic production benchmarks without further investigation.
+- **The query table is sampled.** Query-level workload charts describe the available 300,000-record sample. The decision-window fact remains the complete source for window-level outcomes.
+- **Costs are modeled.** Credit pricing, allocation, and SLA penalties are assumptions; reported totals are not verified invoices or realized savings.
+- **Predictions are not causal.** A model prediction or a rule-based investigation priority does not show that changing a warehouse setting would cause a specific improvement or saving.
+- **Screening thresholds are comparative.** Relative queue and cost flags help prioritize historical windows for review; they are not additional contractual SLA definitions or calibrated breach probabilities.
+- **Operational availability must be confirmed.** The point-in-time predictors and action/configuration fields would need validation against the information genuinely available to an operating platform at decision time.
+- **The synthetic generator is not included in the current published project structure.** The repository contains the dataset, analysis notebooks, pipeline code, validation outputs, and application, but should not be treated as a complete reproducible data-generation package.
+
+## Technology stack
+
+- Python 3.12
+- Streamlit
+- pandas and NumPy
+- scikit-learn
+- joblib
+- Jupyter notebooks for analysis and validation
+- Git and Git LFS for source and larger project artifacts
+- Streamlit Community Cloud for application hosting
+
+## Repository structure
 
 ```text
-Enterprise_Cloud_Warehouse_Project/
+.
+├── .streamlit/
+│   └── config.toml                      # Streamlit theme and server settings
 ├── app/
-│   └── streamlit_app.py
-├── archive/
-│   ├── cleanup_toolkit_*/
-│   ├── legacy_prototypes/
-│   ├── previous_app_versions/
-│   ├── previous_documentation/
-│   ├── previous_notebooks/
-│   └── previous_source_versions/
+│   └── streamlit_app.py                 # Main five-page Streamlit application
 ├── data/
 │   ├── dim_user_department.csv
 │   ├── dim_warehouse.csv
@@ -52,81 +140,74 @@ Enterprise_Cloud_Warehouse_Project/
 │   ├── training_pipeline_report.json
 │   ├── synthetic_assumption_sensitivity_results.csv
 │   ├── synthetic_assumption_sensitivity_summary.json
-│   └── historical/
+│   └── historical/                       # Earlier training-pipeline artifacts
 ├── src/
 │   ├── model_training_pipeline.py
 │   ├── model_validation.py
 │   └── sensitivity_analysis.py
 ├── validation/
-│   ├── documents/
-│   │   ├── model_validation_memo.docx
-│   │   └── validation_matrix.xlsx
-│   ├── results/
-│   │   ├── model_candidate_comparison.csv
-│   │   ├── final_test_prediction_errors.csv
-│   │   ├── warehouse_prediction_error_segments.csv
-│   │   ├── model_validation_summary.json
-│   │   ├── p95_queue_latency_model.joblib
-│   │   ├── sla_breach_count_model.joblib
-│   │   └── compute_cost_model.joblib
-│   ├── model_validation_run_log.txt
-│   └── README.md
-├── requirements.txt
+│   ├── documents/                        # Validation memo and matrix
+│   ├── results/                          # Model comparisons, test errors, summaries, models
+│   ├── README.md
+│   └── model_validation_run_log.txt
+├── requirements.txt                      # Streamlit deployment dependencies
+├── requirements-dev-full.txt             # Broader development/notebook dependencies
 └── README.md
 ```
 
-The `archive/` directory retains earlier application, source, notebook, and documentation versions, plus the legacy standalone HTML prototype. These are historical copies and are not required to run the active Streamlit application.
+## Run locally
 
-## Data and analysis files
+### 1. Clone the repository
 
-### Source datasets
+```bash
+git clone https://github.com/praneeth52489/enterprise-cloud-warehouse-intelligence.git
+cd enterprise-cloud-warehouse-intelligence
+```
 
-- `data/fact_query_execution.csv` contains 300,000 sampled query-execution records.
-- `data/fact_warehouse_decision_window.csv` contains 43,200 warehouse decision-window records across five warehouses.
-- The dimension files describe warehouses, departments, and workload categories.
-- The simulation covers 90 days: October 1, 2026 through December 29, 2026, inclusive, at 15-minute decision-window granularity.
+### 2. Create and activate a Python 3.12 virtual environment
 
-The query table is a reduced sample: 35,746 decision windows have sampled query rows and 7,454 do not. Window-level outcomes and costs in `fact_warehouse_decision_window.csv` remain the authoritative source for window-level analysis. Query-level `credits_consumed` is a modeled allocation proxy, not independently measured per-query billing.
+On macOS or Linux:
 
-### Feature and training-pipeline outputs
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
 
-- `results/model_features.csv` contains the corrected model-input features for the 43,200 decision windows.
-- `results/training_pipeline_evaluation.csv` and `results/training_pipeline_report.json` contain training-pipeline evaluation outputs.
-- `results/training_pipeline_predictor_importance.csv` contains the supplied permutation-importance results. These indicate predictive usefulness, not causation, and are not a separately recomputed importance analysis for the selected validation models.
-- `results/historical/` holds earlier training-pipeline models and supporting outputs. These are historical reference artifacts, not the selected models loaded by the dashboard.
+### 3. Install application dependencies
 
-### Selected validation models
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-The Streamlit application loads the selected models from `validation/results/`:
+For notebook and broader development work, install the additional packages from:
 
-- `p95_queue_latency_model.joblib`
-- `sla_breach_count_model.joblib`
-- `compute_cost_model.joblib`
+```bash
+pip install -r requirements-dev-full.txt
+```
 
-The same folder contains the candidate comparison, held-out final-test prediction errors, warehouse-level error segments, and validation summary. The selected candidate is labelled **Random Forest reference configuration** in the application. Model selection was based on validation MAE; the final test set was kept separate from candidate selection.
+### 4. Start the Streamlit application
 
-## Reproducible scripts
+Run this command from the repository root:
 
-- `src/model_training_pipeline.py` builds corrected model features and produces training-pipeline evaluation, importance, diagnostic, and historical reference-model outputs.
-- `src/model_validation.py` independently reconstructs the lagged queue-history feature, applies chronological 60/20/20 training/validation/final-test periods, selects a candidate using validation MAE, and evaluates the selected candidate on the final test set.
-- `src/sensitivity_analysis.py` produces the synthetic-assumption sensitivity analysis.
+```bash
+python -m streamlit run app/streamlit_app.py
+```
 
-Run these scripts only when intentionally conducting a new modeling or sensitivity-analysis run. They can overwrite outputs. Preserve the current artifacts before starting a new experiment.
+Streamlit will print a local URL (typically `http://localhost:8501`) to open in a browser.
 
-## Model interpretation and limitations
+## Deployment
 
-- The original `pit_rolling_p95_queue_ms_t0` input was identified as target-identical. The corrected feature is a four-window historical mean proxy based on prior completed decision-window outcomes; it is not a true query-level rolling P95 computed from every query event.
-- The model inputs include point-in-time and action-setting fields. Their operational availability would need to be confirmed in a real deployment.
-- The dashboard's Decision Intelligence page uses saved predictions from the chronological final-test period. These are retrospective predictions for historical synthetic windows, not live forecasts.
-- Predicted SLA breach count is an estimated event count per 15-minute warehouse window, not a probability or percentage.
-- Investigation thresholds are transparent screening rules, not official service-level limits.
-- Permutation importance describes predictive usefulness, not causal influence.
-- What-if or model-based outputs do not establish counterfactual savings or causal effects.
-- Synthetic ETL queue latency is unusually large and requires plausibility review before treating its magnitude as realistic.
-- Results are not evidence of production readiness, actual invoice-level cost, or realized cloud savings.
+The application is deployed using Streamlit Community Cloud and connected to this public GitHub repository.
 
-## Project cleanup and reproducibility
+- **Repository:** [praneeth52489/enterprise-cloud-warehouse-intelligence](https://github.com/praneeth52489/enterprise-cloud-warehouse-intelligence)
+- **Branch:** `main`
+- **App entry point:** `app/streamlit_app.py`
+- **Deployment dependency file:** `requirements.txt`
+- **Live application:** [enterprise-cloud-warehouse-intelligence](https://enterprise-cloud-warehouse-intelligence-2b5azagw2n6tccouqy6uk.streamlit.app/)
 
-The final project organization uses descriptive filenames and separates active application files, source datasets, training-pipeline outputs, selected validation artifacts, and historical archives. The cleanup reorganized folders and renamed files and labels; it did not regenerate the dataset or retrain the models. Existing model parameters, validation results, and data contents were retained.
+Changes pushed to the configured GitHub branch can trigger an application redeployment. Keep the deployment dependency file focused on packages required by the app; use `requirements-dev-full.txt` for local notebook and development dependencies.
 
-A pre-cleanup compressed backup was created before the migration. Historical application/source/notebook/documentation versions are also retained under `archive/`.
+## Responsible use
+
+This project is intended for academic evaluation, demonstration, and further experimentation with analytical decision support. Before applying a similar approach to a real platform, an organization would need representative production data, validated cost and SLA definitions, verified point-in-time feature availability, workload-specific performance testing, model monitoring, security review, and human operational oversight.
