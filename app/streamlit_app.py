@@ -104,21 +104,19 @@ try:
     query_df = load_csv(str(DATA_DIR / "fact_query_execution.csv"))
     decision_df = load_csv(str(DATA_DIR / "fact_warehouse_decision_window.csv"))
 
+    # Artifact paths follow the cleaned, descriptive project naming convention.
     # The corrected feature table is the authoritative input to model predictions.
-    model_features_df = load_csv(
-        str(RESULTS_DIR / "model_features.csv")
-    )
+    model_features_path = RESULTS_DIR / "model_features.csv"
+    model_evaluation_path = RESULTS_DIR / "training_pipeline_evaluation.csv"
+    predictor_importance_path = RESULTS_DIR / "training_pipeline_predictor_importance.csv"
 
-    model_evaluation_df = load_csv(
-        str(RESULTS_DIR / "training_pipeline_evaluation.csv")
-    )
-    predictor_importance_df = load_csv(
-        str(RESULTS_DIR / "training_pipeline_predictor_importance.csv")
-    )
+    model_features_df = load_csv(str(model_features_path))
+    model_evaluation_df = load_csv(str(model_evaluation_path))
+    predictor_importance_df = load_csv(str(predictor_importance_path))
 
     model_comparison_path = VALIDATION_DIR / "model_candidate_comparison.csv"
     final_test_errors_path = VALIDATION_DIR / "final_test_prediction_errors.csv"
-    warehouse_error_segments_path = VALIDATION_DIR / "warehouse_prediction_error_segments.csv"
+    error_segments_path = VALIDATION_DIR / "warehouse_prediction_error_segments.csv"
     model_validation_summary_path = VALIDATION_DIR / "model_validation_summary.json"
     training_pipeline_report_path = RESULTS_DIR / "training_pipeline_report.json"
 
@@ -132,9 +130,9 @@ try:
         if final_test_errors_path.exists()
         else pd.DataFrame()
     )
-    warehouse_error_segments_df = (
-        load_csv(str(warehouse_error_segments_path))
-        if warehouse_error_segments_path.exists()
+    error_segments_df = (
+        load_csv(str(error_segments_path))
+        if error_segments_path.exists()
         else pd.DataFrame()
     )
     model_validation_summary = (
@@ -148,16 +146,10 @@ try:
         else {}
     )
 
-    # Load the selected, refitted models from chronological validation.
-    queue_model = load_joblib(
-        str(VALIDATION_DIR / "p95_queue_latency_model.joblib")
-    )
-    sla_model = load_joblib(
-        str(VALIDATION_DIR / "sla_breach_count_model.joblib")
-    )
-    cost_model = load_joblib(
-        str(VALIDATION_DIR / "compute_cost_model.joblib")
-    )
+    # Load the selected, refitted models from the model-validation results folder.
+    queue_model = load_joblib(str(VALIDATION_DIR / "p95_queue_latency_model.joblib"))
+    sla_model = load_joblib(str(VALIDATION_DIR / "sla_breach_count_model.joblib"))
+    cost_model = load_joblib(str(VALIDATION_DIR / "compute_cost_model.joblib"))
 
     decision_df = parse_timestamp_columns(
         decision_df, ["window_start_ts", "window_end_ts"]
@@ -427,9 +419,9 @@ scoped_queries = filter_by_global_scope(
 
 st.sidebar.markdown("---")
 st.sidebar.caption("Local VS Code project artifacts")
-st.sidebar.caption(f"Query records in scope: {len(scoped_queries):,}")
+st.sidebar.caption(f"Sampled query records in scope: {len(scoped_queries):,}")
 st.sidebar.caption(f"Decision windows in scope: {len(scoped_decisions):,}")
-st.sidebar.caption("Models: selected and refitted after chronological validation")
+st.sidebar.caption("Models: selected and refitted using chronological validation")
 
 
 # ============================================================
@@ -442,6 +434,23 @@ if page == "Executive Overview":
         "An executive view of workload demand, queue performance, SLA exposure, "
         "and modeled operating cost. All underlying project data are synthetic."
     )
+
+    st.subheader("Suggested workflow")
+    workflow_columns = st.columns(5)
+    workflow_steps = [
+        ("1 · Start", "Executive Overview", "Scan enterprise KPIs and trends."),
+        ("2 · Diagnose", "Warehouse & Workload Intelligence", "Drill into warehouses, teams, and workload patterns."),
+        ("3 · Prioritize", "Decision Intelligence", "Review historical hold-out windows flagged for investigation."),
+        ("4 · Verify", "Model Intelligence & Validation", "Check model comparisons, errors, and predictor importance."),
+        ("5 · Qualify", "Data Quality & Assumptions", "Review data coverage and research limitations."),
+    ]
+    for column, (step, page_name, explanation) in zip(workflow_columns, workflow_steps):
+        with column:
+            st.markdown(f"**{step}**")
+            st.caption(page_name)
+            st.caption(explanation)
+
+    st.divider()
 
     if scoped_decisions.empty:
         st.warning("No decision windows match the selected global filters.")
@@ -456,7 +465,7 @@ if page == "Executive Overview":
 
     st.subheader("Enterprise performance snapshot")
     c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Query records", f"{total_queries:,}")
+    c1.metric("Sampled query records", f"{total_queries:,}", help="The query fact is a 300,000-record reduced sample, not the complete original query-event population.")
     c2.metric("Decision windows", f"{total_windows:,}")
     c3.metric("Mean P95 queue", format_ms(mean_queue))
     c4.metric("SLA breaches", f"{total_breaches:,.0f}")
@@ -464,7 +473,8 @@ if page == "Executive Overview":
 
     st.caption(
         f"Modeled compute cost in this period: ${total_compute_cost:,.2f}. "
-        "Total operating cost includes the total-cost target supplied in the synthetic dataset."
+        "Total operating cost includes the total-cost target supplied in the synthetic dataset. "
+        "The query count is a reduced sample; the 15-minute decision-window fact is the complete window-level source."
     )
     st.divider()
 
@@ -1165,16 +1175,15 @@ elif page == "Warehouse & Workload Intelligence":
 elif page == "Decision Intelligence":
     st.title("Decision Intelligence")
     st.caption(
-        "Prioritize warehouse windows that deserve attention using the selected "
-        "Selected models, historical hold-out predictions, and transparent review rules."
+        "Use historical model outputs to identify which warehouse windows deserve "
+        "attention, then inspect the evidence and operating context."
     )
 
     st.info(
-        "This page replaces the earlier configuration what-if simulator. "
-        "It uses predictions saved from the chronological final-test period "
-        "rather than inventing outcomes for arbitrary setting combinations. "
-        "The data are synthetic and historical; this is not a live forecast or an "
-        "automatic optimizer."
+        "This page is an investigation aid, not a live alert or automatic optimizer. "
+        "It uses saved predictions from the chronological final-test period. "
+        "All data are synthetic; the flags identify review priorities, not guaranteed "
+        "operational problems or proven savings opportunities."
     )
 
     required_error_columns = {
@@ -1189,9 +1198,7 @@ elif page == "Decision Intelligence":
             "warehouse, window, KPI, actual, and predicted columns."
         )
         if missing_error_columns:
-            st.caption(
-                "Missing columns: " + ", ".join(sorted(missing_error_columns))
-            )
+            st.caption("Missing columns: " + ", ".join(sorted(missing_error_columns)))
         st.stop()
 
     holdout_errors = final_test_errors_df.copy()
@@ -1199,23 +1206,15 @@ elif page == "Decision Intelligence":
     holdout_errors["window_start_ts"] = pd.to_datetime(
         holdout_errors["window_start_ts"], utc=True, errors="coerce"
     )
-    holdout_errors["actual"] = pd.to_numeric(
-        holdout_errors["actual"], errors="coerce"
-    )
-    holdout_errors["predicted"] = pd.to_numeric(
-        holdout_errors["predicted"], errors="coerce"
-    )
+    for column in ["actual", "predicted", "absolute_error"]:
+        holdout_errors[column] = pd.to_numeric(holdout_errors[column], errors="coerce")
     holdout_errors = holdout_errors.dropna(
         subset=["warehouse_id", "window_start_ts", "KPI", "actual", "predicted"]
     )
 
-    kpi_names = {
-        "queue_latency_ms": "p95_queue",
-        "sla_breach_count": "sla_breaches",
-        "compute_cost_usd": "compute_cost",
-    }
+    required_kpis = {"queue_latency_ms", "sla_breach_count", "compute_cost_usd"}
     available_kpis = set(holdout_errors["KPI"].astype(str).unique())
-    missing_kpis = set(kpi_names) - available_kpis
+    missing_kpis = required_kpis - available_kpis
     if missing_kpis:
         st.warning(
             "The final-test file does not contain predictions for all three project KPIs: "
@@ -1224,7 +1223,6 @@ elif page == "Decision Intelligence":
         st.stop()
 
     join_keys = ["warehouse_id", "window_start_ts"]
-
     predicted_wide = (
         holdout_errors.pivot_table(
             index=join_keys, columns="KPI", values="predicted", aggfunc="first"
@@ -1247,11 +1245,9 @@ elif page == "Decision Intelligence":
         })
         .reset_index()
     )
-
     holdout = predicted_wide.merge(actual_wide, on=join_keys, how="inner")
 
-    # Attach the point-in-time context that was available to the model.
-    # This describes the operating conditions; it is not a causal explanation.
+    # Attach point-in-time model inputs for investigation context only.
     context_columns = [
         "pit_active_query_count_t0",
         "pit_queued_query_count_t0",
@@ -1281,27 +1277,21 @@ elif page == "Decision Intelligence":
             model_context, on=join_keys, how="left", validate="one_to_one"
         )
 
-    numeric_prediction_columns = [
-        "predicted_p95_queue_ms",
-        "predicted_sla_breaches",
-        "predicted_compute_cost_usd",
-        "observed_p95_queue_ms",
-        "observed_sla_breaches",
-        "observed_compute_cost_usd",
+    prediction_columns = [
+        "predicted_p95_queue_ms", "predicted_sla_breaches",
+        "predicted_compute_cost_usd", "observed_p95_queue_ms",
+        "observed_sla_breaches", "observed_compute_cost_usd",
     ]
-    for column in numeric_prediction_columns:
+    for column in prediction_columns:
         holdout[column] = pd.to_numeric(holdout[column], errors="coerce")
-
     holdout = holdout.dropna(
         subset=[
-            "window_start_ts",
-            "predicted_p95_queue_ms",
-            "predicted_sla_breaches",
-            "predicted_compute_cost_usd",
+            "window_start_ts", "predicted_p95_queue_ms",
+            "predicted_sla_breaches", "predicted_compute_cost_usd",
         ]
     )
 
-    # Apply the same global warehouse and date filters used by the other pages.
+    # Keep the final-test view synchronized with the shared warehouse/date filters.
     holdout_scope = holdout[
         (holdout["window_start_ts"].dt.date >= start_date)
         & (holdout["window_start_ts"].dt.date <= end_date)
@@ -1328,50 +1318,41 @@ elif page == "Decision Intelligence":
         if warehouse_filter in available_focus_warehouses
         else "All warehouses"
     )
-    # Use a filter-scoped widget key so the local focus resets when the global
-    # warehouse filter changes. This makes All warehouses synchronize just as
-    # reliably as an individual warehouse selection.
-    decision_focus_widget_key = (
-        "decision_intelligence_warehouse_v9__"
+    focus_widget_key = (
+        "decision_intelligence_warehouse_final__"
         + str(warehouse_filter).strip().replace(" ", "_")
     )
     focus_warehouse = st.selectbox(
         "Warehouse focus",
         focus_options,
         index=focus_options.index(default_focus),
-        key=decision_focus_widget_key,
+        key=focus_widget_key,
         help=(
-            "Choose one warehouse to investigate, or keep all warehouses "
-            "to compare the enterprise-wide hold-out sample. The global date "
-            "and warehouse filters determine the available hold-out windows."
+            "Choose one warehouse to investigate, or keep All warehouses to compare "
+            "the enterprise-wide final-test sample. The shared date and warehouse "
+            "filters determine which windows are available."
         ),
     )
 
     analysis = holdout_scope.copy()
     if focus_warehouse != "All warehouses":
-        analysis = analysis[
-            analysis["warehouse_id"] == focus_warehouse
-        ].copy()
-
+        analysis = analysis[analysis["warehouse_id"] == focus_warehouse].copy()
     analysis = analysis.sort_values(
         ["window_start_ts", "warehouse_id"]
     ).reset_index(drop=True)
 
-    # Quantile thresholds are relative screening rules, not contractual SLAs.
-    # They are calculated over the current global scope so warehouse focus
-    # can be compared against the same reference population.
+    # Relative thresholds are screening benchmarks, not contractual SLA limits.
     queue_reference = pd.to_numeric(
         holdout_scope["predicted_p95_queue_ms"], errors="coerce"
     ).dropna()
     cost_reference = pd.to_numeric(
         holdout_scope["predicted_compute_cost_usd"], errors="coerce"
     ).dropna()
-
-    queue_top_decile_threshold = (
+    queue_threshold = (
         float(queue_reference.quantile(0.90))
         if not queue_reference.empty else float("inf")
     )
-    cost_top_quartile_threshold = (
+    cost_threshold = (
         float(cost_reference.quantile(0.75))
         if not cost_reference.empty else float("inf")
     )
@@ -1379,427 +1360,121 @@ elif page == "Decision Intelligence":
     def priority_signals(row: pd.Series) -> str:
         signals = []
         if float(row["predicted_sla_breaches"]) > 0:
-            signals.append("Predicted SLA breaches")
-        if float(row["predicted_p95_queue_ms"]) > queue_top_decile_threshold:
-            signals.append("Above 90th-percentile predicted queue")
-        if float(row["predicted_compute_cost_usd"]) > cost_top_quartile_threshold:
-            signals.append("Above 75th-percentile predicted compute cost")
+            signals.append("Predicted SLA-breach events")
+        if float(row["predicted_p95_queue_ms"]) > queue_threshold:
+            signals.append("Queue above selected-scope 90th percentile")
+        if float(row["predicted_compute_cost_usd"]) > cost_threshold:
+            signals.append("Cost above selected-scope 75th percentile")
         return "; ".join(signals) if signals else "No elevated signal"
 
     def suggested_follow_up(row: pd.Series) -> str:
-        has_sla_risk = float(row["predicted_sla_breaches"]) > 0
-        has_queue_risk = (
-            float(row["predicted_p95_queue_ms"]) > queue_top_decile_threshold
-        )
-        has_cost_signal = (
-            float(row["predicted_compute_cost_usd"]) > cost_top_quartile_threshold
-        )
-
-        if has_sla_risk and has_queue_risk:
+        has_sla = float(row["predicted_sla_breaches"]) > 0
+        has_queue = float(row["predicted_p95_queue_ms"]) > queue_threshold
+        has_cost = float(row["predicted_compute_cost_usd"]) > cost_threshold
+        if has_sla and has_queue:
             return (
                 "Review the workload mix, queue pressure, and capacity available "
-                "during this interval. Confirm the affected workload and SLA before "
-                "considering an operational change."
+                "during this interval. Confirm the affected workload and its service "
+                "target before considering an operational change."
             )
-        if has_sla_risk:
+        if has_sla:
             return (
                 "Review the jobs and workload categories active in this interval. "
-                "Check their service targets and scheduling before considering a change."
+                "Check service targets and scheduling before considering a change."
             )
-        if has_queue_risk:
+        if has_queue:
             return (
                 "Investigate active and waiting query demand, recent queue history, "
                 "and cluster availability around this interval."
             )
-        if has_cost_signal:
+        if has_cost:
             return (
-                "Review compute spend alongside workload duration and warehouse "
+                "Review modeled compute cost alongside workload duration and warehouse "
                 "activity. Check whether idle capacity or suspend settings merit review."
             )
         return (
-            "Continue monitoring. This window did not trigger the current "
-            "SLA, queue, or relative-cost screening rules."
+            "Continue monitoring. This window did not trigger the current SLA, queue, "
+            "or relative-cost screening rules."
         )
 
     analysis["Priority signals"] = analysis.apply(priority_signals, axis=1)
     analysis["Suggested follow-up"] = analysis.apply(suggested_follow_up, axis=1)
 
-    total_windows = len(analysis)
-    windows_with_sla_risk = int(
-        (analysis["predicted_sla_breaches"] > 0).sum()
+    # -------------------- 1. RISK SNAPSHOT --------------------
+    st.subheader("1. Risk snapshot")
+    holdout_start = holdout_scope["window_start_ts"].min()
+    holdout_end = holdout_scope["window_start_ts"].max()
+    st.caption(
+        "Historical final-test coverage in the current global filter: "
+        f"{holdout_start.strftime('%Y-%m-%d %H:%M UTC')} to "
+        f"{holdout_end.strftime('%Y-%m-%d %H:%M UTC')}."
     )
-    total_predicted_breaches = safe_sum(analysis["predicted_sla_breaches"])
+
+    windows_with_sla_risk = int((analysis["predicted_sla_breaches"] > 0).sum())
+    predicted_breach_events = safe_sum(analysis["predicted_sla_breaches"])
     mean_predicted_queue = safe_mean(analysis["predicted_p95_queue_ms"])
     total_predicted_compute = safe_sum(analysis["predicted_compute_cost_usd"])
 
-    st.subheader("Hold-out period risk snapshot")
-    holdout_start = holdout_scope["window_start_ts"].min()
-    holdout_end = holdout_scope["window_start_ts"].max()
-    if pd.notna(holdout_start) and pd.notna(holdout_end):
-        st.caption(
-            f"Prediction coverage in the current global filter: "
-            f"{holdout_start.strftime('%Y-%m-%d %H:%M UTC')} to "
-            f"{holdout_end.strftime('%Y-%m-%d %H:%M UTC')}."
-        )
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric(
-        "Windows with predictions",
-        f"{total_windows:,}",
-        help=(
-            "Number of warehouse-level 15-minute windows in the selected "
-            "chronological final-test period and current filters."
-        ),
-    )
-    m2.metric(
-        "Windows with predicted SLA risk",
-        f"{windows_with_sla_risk:,}",
-        help=(
-            "Count of 15-minute warehouse windows where the selected model predicted "
-            "one or more SLA-breach events. This is a count-based model output, not a probability."
-        ),
-    )
-    m3.metric(
-        "Mean predicted P95 queue",
-        format_ms(mean_predicted_queue),
-        help="Average of the predicted 95th-percentile queue wait across these 15-minute windows.",
-    )
-    m4.metric(
-        "Predicted compute cost",
-        f"${total_predicted_compute:,.2f}",
-        help="Sum of predicted compute cost across the selected hold-out windows; not total operating cost.",
-    )
+    r1, r2, r3, r4 = st.columns(4)
+    r1.metric("Final-test windows", f"{len(analysis):,}")
+    r2.metric("Windows with predicted SLA risk", f"{windows_with_sla_risk:,}")
+    r3.metric("Mean predicted P95 queue", format_ms(mean_predicted_queue))
+    r4.metric("Predicted compute cost", f"${total_predicted_compute:,.2f}")
     st.caption(
-        f"The selected models predict approximately {total_predicted_breaches:,.0f} "
-        "SLA-breach events across this hold-out sample. For each row, the SLA output "
-        "is the predicted number of breach events within that 15-minute warehouse window; "
-        "it is not a probability, percentage, or live alert. These are model estimates "
-        "for historical synthetic windows, not observed future events."
+        f"The model estimates approximately {predicted_breach_events:,.0f} SLA-breach "
+        "events across the selected windows. This is a predicted event count—not a "
+        "probability, percentage, or live alert."
     )
 
+    # -------------------- 2. INVESTIGATION QUEUE --------------------
     st.divider()
-    st.subheader("Predicted results compared with observed hold-out outcomes")
+    st.subheader("2. Windows to investigate")
     st.caption(
-        "The final-test period is a later time block kept separate during model "
-        "selection. The charts compare each selected model's prediction with the "
-        "synthetic outcome that was subsequently recorded for the same window."
+        "A window is flagged when the model predicts one or more SLA-breach events, "
+        "queue latency above the 90th percentile, or compute cost above the 75th "
+        "percentile of the current global hold-out selection. Percentile flags are "
+        "relative screening rules, not official service-level limits."
     )
 
-    daily = analysis.copy()
-    daily["Simulation day (UTC)"] = daily["window_start_ts"].dt.floor("D")
-    daily_summary = (
-        daily.groupby("Simulation day (UTC)")
-        .agg(
-            **{
-                "Predicted P95 queue (min)": (
-                    "predicted_p95_queue_ms",
-                    "mean",
-                ),
-                "Observed P95 queue (min)": (
-                    "observed_p95_queue_ms",
-                    "mean",
-                ),
-                "Predicted SLA breach events": (
-                    "predicted_sla_breaches",
-                    "sum",
-                ),
-                "Observed SLA breach events": (
-                    "observed_sla_breaches",
-                    "sum",
-                ),
-                "Predicted compute cost ($)": (
-                    "predicted_compute_cost_usd",
-                    "sum",
-                ),
-                "Observed compute cost ($)": (
-                    "observed_compute_cost_usd",
-                    "sum",
-                ),
-            }
-        )
-        .sort_index()
-    )
-    for column in [
-        "Predicted P95 queue (min)",
-        "Observed P95 queue (min)",
-    ]:
-        daily_summary[column] = daily_summary[column] / 60_000
-
-    chart_queue, chart_sla, chart_cost = st.columns(3)
-    with chart_queue:
-        st.markdown("**Queue latency**")
-        st.line_chart(
-            daily_summary[
-                ["Predicted P95 queue (min)", "Observed P95 queue (min)"]
-            ],
-            height=260,
-        )
-        st.caption("Daily mean P95 queue across 15-minute windows.")
-    with chart_sla:
-        st.markdown("**SLA breach events**")
-        st.line_chart(
-            daily_summary[
-                ["Predicted SLA breach events", "Observed SLA breach events"]
-            ],
-            height=260,
-        )
-        st.caption("Daily sums of predicted and observed breach-event counts.")
-    with chart_cost:
-        st.markdown("**Compute cost**")
-        st.line_chart(
-            daily_summary[
-                ["Predicted compute cost ($)", "Observed compute cost ($)"]
-            ],
-            height=260,
-        )
-        st.caption("Daily compute-cost sums; SLA penalties are excluded.")
-
-    st.subheader("Compute-cost prediction variation check")
-    predicted_cost_values = pd.to_numeric(
-        analysis["predicted_compute_cost_usd"], errors="coerce"
-    ).dropna()
-    observed_cost_values = pd.to_numeric(
-        analysis["observed_compute_cost_usd"], errors="coerce"
-    ).dropna()
-    predicted_cost_std = (
-        float(predicted_cost_values.std(ddof=0))
-        if not predicted_cost_values.empty else 0.0
-    )
-    observed_cost_std = (
-        float(observed_cost_values.std(ddof=0))
-        if not observed_cost_values.empty else 0.0
-    )
-    predicted_cost_unique = int(predicted_cost_values.round(2).nunique())
-    observed_cost_unique = int(observed_cost_values.round(2).nunique())
-
-    cost_diag_1, cost_diag_2, cost_diag_3, cost_diag_4 = st.columns(4)
-    cost_diag_1.metric(
-        "Distinct predicted amounts",
-        f"{predicted_cost_unique:,}",
-        help="Number of different predicted per-window cost values, rounded to cents, in the selected hold-out sample.",
-    )
-    cost_diag_2.metric(
-        "Predicted cost range",
-        (
-            f"${predicted_cost_values.min():,.2f}–${predicted_cost_values.max():,.2f}"
-            if not predicted_cost_values.empty else "Not available"
-        ),
-    )
-    cost_diag_3.metric(
-        "Predicted cost SD",
-        f"${predicted_cost_std:,.2f}",
-        help="Standard deviation of predicted per-window compute costs in the selected sample.",
-    )
-    cost_diag_4.metric(
-        "Observed cost SD",
-        f"${observed_cost_std:,.2f}",
-        help="Standard deviation of observed synthetic per-window compute costs in the same sample.",
-    )
-
-    warehouse_cost_variation = (
-        analysis.groupby("warehouse_id")
-        .agg(
-            Windows=("predicted_compute_cost_usd", "size"),
-            Predicted_mean=("predicted_compute_cost_usd", "mean"),
-            Predicted_min=("predicted_compute_cost_usd", "min"),
-            Predicted_max=("predicted_compute_cost_usd", "max"),
-            Predicted_SD=("predicted_compute_cost_usd", "std"),
-            Observed_mean=("observed_compute_cost_usd", "mean"),
-            Observed_SD=("observed_compute_cost_usd", "std"),
-        )
-        .reset_index()
-        .rename(
-            columns={
-                "warehouse_id": "Warehouse",
-                "Predicted_mean": "Mean predicted ($)",
-                "Predicted_min": "Minimum predicted ($)",
-                "Predicted_max": "Maximum predicted ($)",
-                "Predicted_SD": "Predicted SD ($)",
-                "Observed_mean": "Mean observed ($)",
-                "Observed_SD": "Observed SD ($)",
-            }
-        )
-    )
-    warehouse_cost_variation = warehouse_cost_variation.round(2)
-    st.dataframe(
-        warehouse_cost_variation,
-        width="stretch",
-        hide_index=True,
-    )
-
-    flat_prediction_warehouses = int(
-        (
-            (warehouse_cost_variation["Maximum predicted ($)"]
-             - warehouse_cost_variation["Minimum predicted ($)"]).abs() < 0.01
-        ).sum()
-    )
-    warehouse_count_for_cost = len(warehouse_cost_variation)
-    if predicted_cost_unique <= 1 and observed_cost_unique > 1:
-        st.warning(
-            "Predicted compute cost is constant to the nearest cent in this selection, "
-            "while observed costs vary. Treat the cost output as low-granularity and "
-            "review the final-test error results before relying on it for decisions."
-        )
-    elif flat_prediction_warehouses > 0:
-        st.info(
-            f"Predicted per-window cost is constant to the nearest cent within "
-            f"{flat_prediction_warehouses} of {warehouse_count_for_cost} warehouse(s) "
-            "in this selection. Compare the warehouse-level spread with observed costs "
-            "and the chronological final-test errors."
-        )
-    else:
-        st.caption(
-            "Predicted costs vary within each warehouse in the selected sample. "
-            "The table compares their spread with observed synthetic costs."
-        )
-    if observed_cost_std > 0:
-        predicted_to_observed_spread_pct = predicted_cost_std / observed_cost_std * 100
-        if predicted_to_observed_spread_pct < 100:
-            spread_interpretation = (
-                "The model's per-window predictions vary less than the observed costs, "
-                "so individual cost spikes may be understated even when the average is close."
-            )
-        elif predicted_to_observed_spread_pct > 100:
-            spread_interpretation = (
-                "The model's per-window predictions vary more than the observed costs "
-                "in this selected sample."
-            )
-        else:
-            spread_interpretation = (
-                "The overall predicted and observed per-window cost spreads are similar "
-                "in this selected sample."
-            )
-        st.info(
-            f"**Prediction spread compared with observed spread:** the predicted "
-            f"standard deviation is {predicted_to_observed_spread_pct:,.1f}% of the "
-            f"observed standard deviation ({'narrower' if predicted_to_observed_spread_pct < 100 else 'wider' if predicted_to_observed_spread_pct > 100 else 'similar'}). "
-            f"{spread_interpretation}"
-        )
-    else:
-        st.info(
-            "Observed per-window costs have no variation in this selected sample, "
-            "so a predicted-to-observed spread comparison is not informative."
-        )
-
-    st.caption(
-        "This is a descriptive variation check, not a test of model causality or "
-        "proof that predictions are based on warehouse averages. Tree-based models "
-        "can produce repeated values when multiple records reach the same model leaf."
-    )
-
-    st.divider()
-    st.subheader("Windows to investigate first")
-    st.caption(
-        "Priority flags use transparent rules: any predicted SLA breach is flagged; "
-        "queue values above the 90th percentile and compute costs above the 75th percentile of the current "
-        "global selection are also flagged. These are relative screening thresholds, "
-        "not official service-level limits."
-    )
-
-    flagged = analysis[
-        analysis["Priority signals"] != "No elevated signal"
-    ].copy()
-
-    sort_columns = [
-        "predicted_sla_breaches",
-        "predicted_p95_queue_ms",
-        "predicted_compute_cost_usd",
-    ]
+    flagged = analysis[analysis["Priority signals"] != "No elevated signal"].copy()
     flagged = flagged.sort_values(
-        sort_columns, ascending=[False, False, False]
+        ["predicted_sla_breaches", "predicted_p95_queue_ms", "predicted_compute_cost_usd"],
+        ascending=[False, False, False],
     )
-
     if flagged.empty:
-        st.success(
-            "No windows met the current screening rules in this selection. "
-            "You can still review the prediction-versus-observation charts above."
-        )
-    else:
-        display_flagged = flagged.head(25).copy()
-        display_flagged["Window (UTC)"] = display_flagged[
-            "window_start_ts"
-        ].dt.strftime("%Y-%m-%d %H:%M")
-        display_flagged["Predicted P95 queue"] = display_flagged[
-            "predicted_p95_queue_ms"
-        ].map(format_ms)
-        display_flagged["Predicted SLA breach events"] = display_flagged[
-            "predicted_sla_breaches"
-        ].map(lambda value: f"{value:,.0f}")
-        display_flagged["Predicted compute cost"] = display_flagged[
-            "predicted_compute_cost_usd"
-        ].map(lambda value: f"${value:,.2f}")
-        st.dataframe(
-            display_flagged[
-                [
-                    "warehouse_id",
-                    "Window (UTC)",
-                    "Priority signals",
-                    "Predicted P95 queue",
-                    "Predicted SLA breach events",
-                    "Predicted compute cost",
-                ]
-            ].rename(columns={"warehouse_id": "Warehouse"}),
-            width="stretch",
-            hide_index=True,
-        )
-        st.caption("Showing up to 25 highest-priority windows in the selected view.")
-
-        st.subheader("Suggested follow-up for the highest-priority windows")
-        st.caption(
-            "The full investigation table above lists up to 25 windows. The five "
-            "highest-priority items are expanded below so each recommendation remains readable."
-        )
-        recommendation_rows = display_flagged.head(5)
-        for _, recommendation in recommendation_rows.iterrows():
-            with st.container(border=True):
-                recommendation_left, recommendation_right = st.columns([1, 2.4])
-                with recommendation_left:
-                    st.markdown(f"**{recommendation['warehouse_id']}**")
-                    st.caption(
-                        recommendation['window_start_ts'].strftime('%Y-%m-%d %H:%M UTC')
-                    )
-                    st.caption(str(recommendation["Priority signals"]))
-                with recommendation_right:
-                    metric_breach, metric_queue = st.columns(2)
-                    metric_breach.metric(
-                        "Predicted SLA breach events",
-                        f"{float(recommendation['predicted_sla_breaches']):,.0f}",
-                        help="Model-estimated breach-event count for this 15-minute warehouse window; not a probability.",
-                    )
-                    metric_queue.metric(
-                        "Predicted P95 queue",
-                        format_ms(float(recommendation["predicted_p95_queue_ms"])),
-                        help="Model-estimated P95 queue wait for this 15-minute warehouse window.",
-                    )
-                    st.write(str(recommendation["Suggested follow-up"]))
-
-    st.divider()
-    st.subheader("Inspect the operating context")
-    st.caption(
-        "Choose a final-test window to see the point-in-time information supplied "
-        "to the model. These fields provide context for investigation; they do not "
-        "prove what caused a prediction or an observed outcome."
-    )
-
-    inspect_pool = (
-        flagged.copy() if not flagged.empty
-        else analysis.sort_values(
+        st.success("No windows met the current screening rules. You can still inspect the highest queue or cost windows below.")
+        inspect_pool = analysis.sort_values(
             ["predicted_p95_queue_ms", "predicted_compute_cost_usd"],
             ascending=[False, False],
         ).copy()
+    else:
+        inspect_pool = flagged.copy()
+
+    display_queue = inspect_pool.head(20).copy()
+    display_queue["Window (UTC)"] = display_queue["window_start_ts"].dt.strftime("%Y-%m-%d %H:%M")
+    display_queue["Predicted P95 queue"] = display_queue["predicted_p95_queue_ms"].map(format_ms)
+    display_queue["Predicted SLA events"] = display_queue["predicted_sla_breaches"].map(lambda value: f"{value:,.0f}")
+    display_queue["Predicted compute cost"] = display_queue["predicted_compute_cost_usd"].map(lambda value: f"${value:,.2f}")
+    st.dataframe(
+        display_queue[[
+            "warehouse_id", "Window (UTC)", "Priority signals",
+            "Predicted P95 queue", "Predicted SLA events", "Predicted compute cost",
+        ]].rename(columns={"warehouse_id": "Warehouse"}),
+        width="stretch",
+        hide_index=True,
     )
+    st.caption("Showing up to 20 windows, ordered with predicted SLA-breach counts first, followed by queue latency and compute cost.")
 
-    # Apply the warehouse focus again at the inspection control boundary. This
-    # defensive filter ensures the inspected window always belongs to the
-    # selected focus, even if upstream filtering or widget state changes.
-    if focus_warehouse != "All warehouses":
-        inspect_pool = inspect_pool[
-            inspect_pool["warehouse_id"].astype(str) == str(focus_warehouse)
-        ].copy()
-
-    if inspect_pool.empty:
-        inspect_pool = analysis.copy()
-
-    inspect_pool = inspect_pool.head(100).reset_index(drop=True)
+    # -------------------- 3. INSPECT ONE WINDOW --------------------
+    st.divider()
+    st.subheader("3. Inspect a selected window")
+    st.caption(
+        "Select a row from the investigation queue to review its model estimates, "
+        "recorded synthetic outcome, suggested analyst follow-up, and operating context."
+    )
+    # Limit the selector to the same 20 rows visible in the investigation table.
+    # This prevents the user from selecting a window that is not shown above.
+    inspect_pool = display_queue.reset_index(drop=True).copy()
 
     def describe_window(index: int) -> str:
         row = inspect_pool.loc[index]
@@ -1809,140 +1484,102 @@ elif page == "Decision Intelligence":
             f"{row['Priority signals']}"
         )
 
-    # A warehouse-specific widget key resets the selected window whenever
-    # Warehouse focus changes, instead of carrying a stale selection forward.
     inspection_widget_key = (
-        "decision_intelligence_window_"
+        "decision_intelligence_window_final_"
         + str(focus_warehouse).strip().replace(" ", "_")
     )
-    selected_inspection = st.selectbox(
+    selected_index = st.selectbox(
         "Window to inspect",
         list(range(len(inspect_pool))),
         index=0,
         format_func=describe_window,
         key=inspection_widget_key,
     )
-    inspected = inspect_pool.loc[selected_inspection]
+    inspected = inspect_pool.loc[selected_index]
 
-    if focus_warehouse != "All warehouses" and str(inspected["warehouse_id"]) != str(focus_warehouse):
-        st.error(
-            "The selected inspection window does not match the warehouse focus. "
-            "Please choose the window again."
-        )
-        st.stop()
-
-    outcome_left, outcome_middle, outcome_right = st.columns(3)
-    outcome_left.metric(
-        "Predicted P95 queue wait",
-        format_ms(inspected["predicted_p95_queue_ms"]),
-    )
-    outcome_middle.metric(
-        "Predicted SLA breach events",
-        f"{inspected['predicted_sla_breaches']:,.0f}",
-        help="Predicted number of SLA-breach events in this 15-minute warehouse window; not a probability.",
-    )
-    outcome_right.metric(
-        "Predicted compute cost",
-        f"${inspected['predicted_compute_cost_usd']:,.2f}",
-    )
-
-    context_rows = [
-        (
-            "Active queries at window start",
-            "Queries already running when the 15-minute window began.",
-            "pit_active_query_count_t0",
-        ),
-        (
-            "Queued queries at window start",
-            "Queries waiting to start because capacity was not immediately available.",
-            "pit_queued_query_count_t0",
-        ),
-        (
-            "Recent queue history",
-            "Four-window lagged average proxy based on earlier completed windows; not a current wait measurement.",
-            "pit_rolling_p95_queue_ms_t0",
-        ),
-        (
-            "Queries completed in prior 15 minutes",
-            "A simple indicator of recent workload throughput.",
-            "pit_completed_queries_prev_15m",
-        ),
-        (
-            "Pending scheduled workflow triggers",
-            "Scheduled data-workflow starts awaiting processing; DAG refers to a workflow dependency graph.",
-            "pit_pending_dag_triggers_count",
-        ),
-        (
-            "Daily warehouse budget remaining",
-            "Modeled remaining daily budget at the start of the window.",
-            "pit_daily_warehouse_budget_remaining_usd",
-        ),
-        (
-            "Warehouse size",
-            "Configured compute size recorded for this window.",
-            "action_warehouse_size",
-        ),
-        (
-            "Minimum / maximum clusters",
-            "Configured lower and upper bounds on cluster count.",
-            None,
-        ),
-        (
-            "Auto-suspend delay",
-            "Number of idle seconds before the warehouse can suspend.",
-            "action_auto_suspend_sec",
-        ),
-        (
-            "Deferred scheduled workflows",
-            "Number of scheduled workflow triggers deferred in this window.",
-            "action_deferred_dag_count",
-        ),
+    result_rows = [
+        {
+            "KPI": "P95 queue latency",
+            "Model estimate": format_ms(inspected["predicted_p95_queue_ms"]),
+            "Recorded synthetic outcome": format_ms(inspected["observed_p95_queue_ms"]),
+            "Absolute error": format_ms(abs(inspected["predicted_p95_queue_ms"] - inspected["observed_p95_queue_ms"])),
+        },
+        {
+            "KPI": "SLA-breach events",
+            "Model estimate": f"{inspected['predicted_sla_breaches']:,.0f} events",
+            "Recorded synthetic outcome": f"{inspected['observed_sla_breaches']:,.0f} events",
+            "Absolute error": f"{abs(inspected['predicted_sla_breaches'] - inspected['observed_sla_breaches']):,.0f} events",
+        },
+        {
+            "KPI": "Compute cost",
+            "Model estimate": f"${inspected['predicted_compute_cost_usd']:,.2f}",
+            "Recorded synthetic outcome": f"${inspected['observed_compute_cost_usd']:,.2f}",
+            "Absolute error": f"${abs(inspected['predicted_compute_cost_usd'] - inspected['observed_compute_cost_usd']):,.2f}",
+        },
     ]
+    st.caption(
+        f"**{inspected['warehouse_id']}** · "
+        f"{inspected['window_start_ts'].strftime('%Y-%m-%d %H:%M UTC')} · "
+        f"{inspected['Priority signals']}"
+    )
+    st.dataframe(pd.DataFrame(result_rows), width="stretch", hide_index=True)
 
-    def context_value(row: pd.Series, field: str | None) -> str:
-        if field is None:
-            minimum = row.get("action_min_clusters", None)
-            maximum = row.get("action_max_clusters", None)
-            if pd.isna(minimum) or pd.isna(maximum):
+    st.markdown("**Suggested analyst follow-up**")
+    st.info(inspected["Suggested follow-up"])
+
+    with st.expander("View point-in-time operating context", expanded=False):
+        st.caption(
+            "These are the operating fields supplied to the model for the selected "
+            "window. They provide investigation context but do not prove root cause."
+        )
+        context_rows = [
+            ("Active queries at window start", "Queries already running when the window began.", "pit_active_query_count_t0"),
+            ("Queued queries at window start", "Queries waiting to start because capacity was not immediately available.", "pit_queued_query_count_t0"),
+            ("Recent queue history", "Four-window lagged historical mean proxy; not a live queue measurement or true query-event rolling P95.", "pit_rolling_p95_queue_ms_t0"),
+            ("Queries completed in prior 15 minutes", "Indicator of recent workload throughput.", "pit_completed_queries_prev_15m"),
+            ("Pending workflow triggers", "Scheduled data-workflow starts awaiting processing.", "pit_pending_dag_triggers_count"),
+            ("Daily warehouse budget remaining", "Modeled remaining daily budget at the start of the window.", "pit_daily_warehouse_budget_remaining_usd"),
+            ("Warehouse size", "Configured compute size recorded for this window.", "action_warehouse_size"),
+            ("Minimum / maximum clusters", "Configured lower and upper bounds on cluster count.", None),
+            ("Auto-suspend delay", "Idle seconds before the warehouse can suspend.", "action_auto_suspend_sec"),
+            ("Deferred workflow triggers", "Number of scheduled workflow triggers deferred in this window.", "action_deferred_dag_count"),
+        ]
+
+        def context_value(row: pd.Series, field: str | None) -> str:
+            if field is None:
+                minimum, maximum = row.get("action_min_clusters"), row.get("action_max_clusters")
+                if pd.isna(minimum) or pd.isna(maximum):
+                    return "Not available"
+                return f"{numeric_value(minimum)} / {numeric_value(maximum)}"
+            value = row.get(field)
+            if value is None or pd.isna(value):
                 return "Not available"
-            return f"{numeric_value(minimum)} / {numeric_value(maximum)}"
-        value = row.get(field, None)
-        if value is None or pd.isna(value):
-            return "Not available"
-        if field == "pit_rolling_p95_queue_ms_t0":
-            return format_ms(float(value))
-        if field == "pit_daily_warehouse_budget_remaining_usd":
-            return f"${float(value):,.2f}"
-        if field == "action_auto_suspend_sec":
-            return f"{numeric_value(value):,} sec"
-        if field == "action_warehouse_size":
-            return str(value)
-        return f"{numeric_value(value):,}"
+            if field == "pit_rolling_p95_queue_ms_t0":
+                return format_ms(float(value))
+            if field == "pit_daily_warehouse_budget_remaining_usd":
+                return f"${float(value):,.2f}"
+            if field == "action_auto_suspend_sec":
+                return f"{numeric_value(value):,} sec"
+            if field == "action_warehouse_size":
+                return str(value)
+            return f"{numeric_value(value):,}"
 
-    context_display = pd.DataFrame(
-        [
+        context_display = pd.DataFrame([
             {
                 "Operating measure": label,
                 "Value": context_value(inspected, field),
                 "What it means": definition,
             }
             for label, definition, field in context_rows
-        ]
-    )
-    st.dataframe(
-        context_display,
-        width="stretch",
-        hide_index=True,
-    )
-
-    st.markdown("**Suggested next step for this window**")
-    st.write(inspected["Suggested follow-up"])
+        ])
+        st.dataframe(context_display, width="stretch", hide_index=True)
 
     st.caption(
         "Interpretation guardrail: these recommendations identify what an analyst "
         "could investigate next. They do not prove root cause, prescribe a guaranteed "
-        "configuration, or estimate realized savings. SLA predictions are event counts "
-        "for a 15-minute warehouse window, not breach probabilities."
+        "configuration, or estimate realized savings. The model's SLA output is an "
+        "event count for a 15-minute warehouse window, not a breach probability. "
+        "Predictions and recorded outcomes are historical synthetic hold-out results."
     )
 
 
@@ -1953,8 +1590,8 @@ elif page == "Decision Intelligence":
 elif page == "Model Intelligence & Validation":
     st.title("Model Intelligence & Validation")
     st.caption(
-        "Understand which models were selected, how they performed on the final test set, "
-        "and which predictors were globally informative in the model-training analysis."
+        "Evaluate model selection, held-out prediction errors, warehouse-level performance, "
+        "and predictor importance. Use this page to assess model evidence—not to prioritize operations."
     )
 
     # Display labels and value formatting keep unlike KPI units separate.
@@ -1964,7 +1601,7 @@ elif page == "Model Intelligence & Validation":
         "compute_cost_usd": "Compute cost",
     }
     model_display = {
-        "random_forest_reference": "Random Forest reference configuration",
+        "week10_spec": "Earlier reference configuration",
         "revised_extra_trees": "Revised Extra Trees",
         "training_mean_baseline": "Training-mean baseline",
     }
@@ -2082,9 +1719,9 @@ elif page == "Model Intelligence & Validation":
     st.divider()
     st.subheader("Global predictor importance")
     st.caption(
-        "The supplied permutation-importance artifact was produced by the earlier model-training pipeline. "
+        "The supplied permutation-importance artifact was produced by the earlier training pipeline. "
         "It represents global predictive usefulness, not causation, and is not a separately "
-        "recomputed importance analysis for the chronologically validated models. Larger values indicate "
+        "recomputed importance analysis for the selected refitted models. Larger values indicate "
         "a greater change in the model evaluation score when that predictor is shuffled; "
         "the scores are not percentages."
     )
@@ -2154,20 +1791,20 @@ elif page == "Model Intelligence & Validation":
 
     st.divider()
     st.subheader("Final-test prediction errors by warehouse")
-    if not warehouse_error_segments_df.empty:
-        if "KPI" in warehouse_error_segments_df.columns:
+    if not error_segments_df.empty:
+        if "KPI" in error_segments_df.columns:
             chosen_kpi = st.selectbox(
                 "KPI for error segments",
-                sorted(warehouse_error_segments_df["KPI"].dropna().unique().tolist()),
+                sorted(error_segments_df["KPI"].dropna().unique().tolist()),
                 format_func=friendly_kpi,
                 key="segment_kpi",
             )
-            segment_view = warehouse_error_segments_df[
-                warehouse_error_segments_df["KPI"] == chosen_kpi
+            segment_view = error_segments_df[
+                error_segments_df["KPI"] == chosen_kpi
             ].copy()
         else:
             chosen_kpi = None
-            segment_view = warehouse_error_segments_df.copy()
+            segment_view = error_segments_df.copy()
 
         segment_display = segment_view.copy()
         if chosen_kpi is not None:
@@ -2188,7 +1825,7 @@ elif page == "Model Intelligence & Validation":
         )
         st.dataframe(segment_display, width="stretch", hide_index=True)
     else:
-        st.caption("Warehouse error-segment file is not available.")
+        st.caption("The warehouse error-segment file is not available.")
 
     required_error_columns = {"KPI", "actual", "predicted", "absolute_error"}
     if not final_test_errors_df.empty and required_error_columns.issubset(final_test_errors_df.columns):
@@ -2261,15 +1898,66 @@ elif page == "Model Intelligence & Validation":
                 hide_index=True,
             )
 
-    with st.expander("Model validation protocol and notes"):
+        # The compute-cost spread diagnostic belongs with model evaluation,
+        # rather than on the operational investigation page.
+        if error_kpi == "compute_cost_usd":
+            with st.expander("Compute-cost prediction spread check", expanded=False):
+                predicted_costs = pd.to_numeric(
+                    raw_plot_df["predicted"], errors="coerce"
+                ).dropna()
+                observed_costs = pd.to_numeric(
+                    raw_plot_df["actual"], errors="coerce"
+                ).dropna()
+                if predicted_costs.empty or observed_costs.empty:
+                    st.info("There are not enough final-test cost values to calculate a spread comparison.")
+                else:
+                    spread_predicted = float(predicted_costs.std(ddof=0))
+                    spread_observed = float(observed_costs.std(ddof=0))
+                    spread_columns = st.columns(4)
+                    spread_columns[0].metric(
+                        "Distinct predicted amounts",
+                        f"{predicted_costs.round(2).nunique():,}",
+                    )
+                    spread_columns[1].metric(
+                        "Predicted cost range",
+                        f"${predicted_costs.min():,.2f}–${predicted_costs.max():,.2f}",
+                    )
+                    spread_columns[2].metric(
+                        "Predicted cost SD",
+                        f"${spread_predicted:,.2f}",
+                    )
+                    spread_columns[3].metric(
+                        "Observed cost SD",
+                        f"${spread_observed:,.2f}",
+                    )
+                    if spread_observed > 0:
+                        relative_spread = spread_predicted / spread_observed * 100
+                        if relative_spread < 100:
+                            explanation = "The model predictions vary less than the recorded synthetic costs; individual spikes may be understated even when average error is modest."
+                        elif relative_spread > 100:
+                            explanation = "The model predictions vary more than the recorded synthetic costs in this final-test selection."
+                        else:
+                            explanation = "The predicted and recorded synthetic cost spreads are similar in this final-test selection."
+                        st.caption(
+                            f"Predicted standard deviation is {relative_spread:,.1f}% of observed standard deviation. {explanation}"
+                        )
+                    else:
+                        st.caption(
+                            "Observed final-test costs have no variation in this selection, so a relative-spread comparison is not informative."
+                        )
+                    st.caption(
+                        "This is a descriptive diagnostic, not proof of causal behavior or invoice-level accuracy. Tree models can return repeated predictions when several records reach the same model leaf."
+                    )
+
+    with st.expander("Chronological validation protocol and notes"):
         if model_validation_summary:
             st.json(model_validation_summary)
         else:
-            st.info("Model validation summary JSON is not available.")
+            st.info("The model validation summary is not available.")
 
-    with st.expander("Training-pipeline evaluation (historical artifact)"):
+    with st.expander("Earlier training-pipeline evaluation (reference only)"):
         st.caption(
-            "These are historical training-pipeline evaluation results. Use the model candidate comparison above "
+            "These are earlier training-pipeline evaluation results. Use the model candidate comparison above "
             "for the later validation experiment."
         )
         st.dataframe(model_evaluation_df, width="stretch", hide_index=True)
@@ -2468,7 +2156,7 @@ elif page == "Data Quality & Assumptions":
             st.write(check["Detail"])
     st.caption(
         "These are lightweight checks performed when the app loads. They are not a replacement "
-        "for the full data-generation audit or the formal model-validation procedure. REVIEW indicates "
+        "for the full data-generation audit or the chronological model-validation procedure. REVIEW indicates "
         "that a result deserves investigation; it does not, by itself, establish a data defect."
     )
 
@@ -2495,7 +2183,7 @@ elif page == "Data Quality & Assumptions":
     )
 
     if training_pipeline_report:
-        with st.expander("Model-training pipeline report"):
+        with st.expander("Training-pipeline report"):
             st.json(training_pipeline_report)
     if model_validation_summary:
         with st.expander("Model-validation summary"):
